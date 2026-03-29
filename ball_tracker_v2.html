@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BALL TRACER v2 — 高精度解析</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+JP:wght@300;400;700&display=swap');
+
+  :root {
+    --bg: #0c0c10;
+    --panel: #131318;
+    --panel2: #1a1a22;
+    --border: #252530;
+    --accent: #7fffb2;
+    --accent2: #ff6b6b;
+    --accent3: #ffd166;
+    --accent4: #74b9ff;
+    --text: #dddde8;
+    --muted: #55556a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    height: 100vh;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 28px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    flex-shrink: 0;
+  }
+
+  .logo-wrap { display: flex; align-items: baseline; gap: 10px; }
+  .logo {
+    font-family: 'DM Mono', monospace;
+    font-size: 1.1rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+  }
+  .version {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+  .pipeline-badge {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+  }
+  .pb {
+    padding: 3px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.08em;
+  }
+  .pb-1 { background: rgba(127,255,178,0.12); color: var(--accent); border: 1px solid rgba(127,255,178,0.25); }
+  .pb-2 { background: rgba(116,185,255,0.12); color: var(--accent4); border: 1px solid rgba(116,185,255,0.25); }
+  .pb-3 { background: rgba(255,209,102,0.12); color: var(--accent3); border: 1px solid rgba(255,209,102,0.25); }
+  .pb-arr { color: var(--muted); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sec {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sec-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sec-title .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* Upload */
+  .upload-zone {
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 20px 12px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(127,255,178,0.03);
+  }
+  .upload-zone input { display: none; }
+  .upload-zone p { font-size: 0.75rem; color: var(--muted); line-height: 1.7; }
+  .upload-zone strong { color: var(--accent); }
+
+  /* Status */
+  #status {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-top: 8px;
+    min-height: 1.2em;
+  }
+  #status.ok      { color: var(--accent); }
+  #status.err     { color: var(--accent2); }
+  #status.running { color: var(--accent3); }
+
+  /* Progress bar */
+  .progress-wrap {
+    height: 2px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 6px;
+    overflow: hidden;
+  }
+  #progress-bar {
+    height: 100%;
+    background: var(--accent3);
+    width: 0%;
+    transition: width 0.1s;
+    border-radius: 2px;
+  }
+
+  /* Controls */
+  .ctrl { margin-bottom: 12px; }
+  .ctrl-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .val { font-family: 'DM Mono', monospace; color: var(--text); }
+
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--accent);
+    height: 3px;
+  }
+
+  /* Eyedropper */
+  .btn-eyedrop {
+    width: 100%;
+    padding: 9px 12px;
+    background: rgba(116,185,255,0.08);
+    border: 1px dashed rgba(116,185,255,0.35);
+    border-radius: 7px;
+    color: var(--accent4);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 10px;
+  }
+  .btn-eyedrop:hover:not(:disabled) {
+    background: rgba(116,185,255,0.15);
+    border-color: var(--accent4);
+  }
+  .btn-eyedrop:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-eyedrop.active {
+    background: rgba(116,185,255,0.18);
+    border-color: var(--accent4);
+    border-style: solid;
+    color: #fff;
+  }
+  .eyedrop-icon { font-size: 0.9rem; }
+
+  .no-color-hint {
+    font-size: 0.68rem;
+    color: var(--muted);
+    line-height: 1.7;
+    text-align: center;
+    padding: 8px 0 2px;
+  }
+
+  .sample-result { margin-bottom: 8px; }
+  .sample-swatches {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .swatch {
+    width: 22px; height: 22px;
+    border-radius: 4px;
+    border: 1px solid rgba(255,255,255,0.1);
+    cursor: pointer;
+    transition: transform 0.1s, border-color 0.1s;
+    flex-shrink: 0;
+  }
+  .swatch:hover { transform: scale(1.15); }
+  .swatch.selected { border-color: #fff; border-width: 2px; transform: scale(1.1); }
+
+  .sample-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+  }
+  .btn-reset-color {
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 0.75rem;
+    padding: 2px 5px;
+    border-radius: 3px;
+    transition: color 0.15s;
+  }
+  .btn-reset-color:hover { color: var(--accent2); }
+
+  /* Eyedropper cursor on canvas */
+  #main-canvas.eyedrop-mode { cursor: crosshair; }
+  #overlay-canvas.eyedrop-mode { cursor: crosshair; pointer-events: auto; }
+
+  /* Click ripple on canvas */
+  .pick-marker {
+    position: absolute;
+    width: 32px; height: 32px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(0);
+    animation: pick-pop 0.45s ease-out forwards;
+  }
+  @keyframes pick-pop {
+    0%   { transform: translate(-50%,-50%) scale(0); opacity: 1; }
+    60%  { transform: translate(-50%,-50%) scale(1.2); opacity: 0.8; }
+    100% { transform: translate(-50%,-50%) scale(1.8); opacity: 0; }
+  }
+
+  .hsv-tol-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .tol-item label { display: block; font-size: 0.6rem; color: var(--muted); margin-bottom: 2px; }
+  .tol-item input[type=range] { width: 100%; accent-color: var(--accent4); }
+  .tol-item .tval { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--accent4); }
+  .color-preview { width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--border); flex-shrink: 0; }
+  .hsv-vals { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--accent4); flex: 1; }
+  #mask-preview { display: block; width: 100%; height: 60px; border-radius: 4px; }
+
+  /* Buttons */
+  .btn {
+    width: 100%;
+    padding: 10px 0;
+    border: none;
+    border-radius: 6px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .btn-go  { background: var(--accent); color: #000; }
+  .btn-clr { background: transparent; color: var(--accent2); border: 1px solid var(--accent2); }
+  .btn-csv { background: var(--accent3); color: #000; }
+
+  /* Track log */
+  #track-list {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    line-height: 2;
+    max-height: 150px;
+    overflow-y: auto;
+  }
+
+  /* ── Main canvas area ── */
+  .canvas-area {
+    display: flex;
+    flex-direction: column;
+    background: #07070d;
+    overflow: hidden;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 18px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    padding: 2px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.06em;
+  }
+  .tag-g { background: rgba(127,255,178,0.08); color: var(--accent); border: 1px solid rgba(127,255,178,0.18); }
+  .tag-b { background: rgba(116,185,255,0.08); color: var(--accent4); border: 1px solid rgba(116,185,255,0.18); }
+  .tag-y { background: rgba(255,209,102,0.08); color: var(--accent3); border: 1px solid rgba(255,209,102,0.18); }
+
+  #canvas-container {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  canvas { display: block; }
+
+  #overlay-canvas {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .placeholder {
+    text-align: center;
+    opacity: 0.18;
+  }
+  .placeholder .big { font-size: 2.5rem; margin-bottom: 8px; }
+  .placeholder p { font-family: 'DM Mono', monospace; font-size: 0.75rem; letter-spacing: 0.15em; }
+
+  video#vid { display: none; }
+
+  /* Scrubber */
+  .scrubber-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 18px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  #scrubber { flex: 1; accent-color: var(--accent2); }
+  .tlabel {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--muted);
+    min-width: 100px;
+    text-align: right;
+  }
+
+  /* Strobe options */
+  .strobe-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  input[type=color] {
+    width: 30px; height: 30px;
+    border: none; background: none;
+    border-radius: 5px; cursor: pointer; padding: 2px;
+  }
+
+  .hsv-tol-row {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+  .tol-item label {
+    display: block;
+    font-size: 0.6rem;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .tol-item input[type=range] { width: 100%; accent-color: var(--accent4); }
+  .tol-item .tval { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--accent4); }
+  .color-preview { width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--border); flex-shrink: 0; }
+  .hsv-vals { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--accent4); flex: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-wrap">
+    <div class="logo">BALL TRACER</div>
+    <div class="version">v2.0 — HIGH PRECISION</div>
+  </div>
+  <div class="pipeline-badge">
+    <span class="pb pb-1">BGS</span>
+    <span class="pb-arr">→</span>
+    <span class="pb pb-2">HSV</span>
+    <span class="pb-arr">→</span>
+    <span class="pb pb-3">HOUGH</span>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+
+    <!-- Upload -->
+    <div class="sec">
+      <div class="sec-title"><span class="dot" style="background:var(--accent)"></span>動画入力</div>
+      <div class="upload-zone" id="drop-zone">
+        <input type="file" id="video-input" accept="video/*">
+        <p><strong>クリック</strong> または ドロップ<br>MP4 · MOV · WebM</p>
+      </div>
+      <div id="status">動画をアップロードしてください</div>
+      <div class="progress-wrap"><div id="progress-bar"></div></div>
+    </div>
+
+    <!-- Eyedropper color picker -->
+    <div class="sec">
+      <div class="sec-title"><span class="dot" style="background:var(--accent4)"></span>ボールの色を指定</div>
+
+      <!-- Eyedropper mode toggle -->
+      <button class="btn-eyedrop" id="btn-eyedrop" disabled>
+        <span class="eyedrop-icon">✦</span> 動画をクリックして色を取得
+      </button>
+
+      <!-- Sampled color result -->
+      <div class="sample-result" id="sample-result" style="display:none">
+        <div class="sample-swatches" id="sample-swatches"></div>
+        <div class="sample-info">
+          <div class="color-preview" id="color-preview"></div>
+          <div>
+            <div class="hsv-vals" id="hsv-vals">H:— S:— V:—</div>
+            <div style="font-size:0.6rem;color:var(--muted);margin-top:2px">基準色（周辺平均）</div>
+          </div>
+          <button class="btn-reset-color" id="btn-reset-color" title="リセット">✕</button>
+        </div>
+      </div>
+      <div class="no-color-hint" id="no-color-hint">動画を読み込んだ後、<br>ボールをクリックしてください</div>
+
+      <!-- Tolerance sliders -->
+      <div class="hsv-tol-row" style="margin-top:10px">
+        <div class="tol-item">
+          <label>H 許容 <span class="tval" id="ht-val">18</span></label>
+          <input type="range" id="h-tol" min="2" max="60" value="18">
+        </div>
+        <div class="tol-item">
+          <label>S 最小 <span class="tval" id="st-val">60</span></label>
+          <input type="range" id="s-min" min="0" max="255" value="60">
+        </div>
+        <div class="tol-item">
+          <label>V 最小 <span class="tval" id="vt-val">60</span></label>
+          <input type="range" id="v-min" min="0" max="255" value="60">
+        </div>
+      </div>
+
+      <!-- Mask preview -->
+      <div id="mask-preview-wrap" style="display:none;margin-top:8px">
+        <div style="font-size:0.6rem;color:var(--muted);margin-bottom:3px;font-family:'DM Mono',monospace">マスクプレビュー（白=検出対象）</div>
+        <canvas id="mask-preview"></canvas>
+      </div>
+    </div>
+
+    <!-- Detection params -->
+    <div class="sec">
+      <div class="sec-title"><span class="dot" style="background:var(--accent3)"></span>ハフ変換 / 検出</div>
+
+      <div class="ctrl">
+        <div class="ctrl-label"><span>BGS 感度（差分閾値）</span><span class="val" id="bgs-val">25</span></div>
+        <input type="range" id="bgs" min="5" max="80" value="25">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-label"><span>最小半径 (px)</span><span class="val" id="minr-val">6</span></div>
+        <input type="range" id="minr" min="2" max="100" value="6">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-label"><span>最大半径 (px)</span><span class="val" id="maxr-val">80</span></div>
+        <input type="range" id="maxr" min="10" max="300" value="80">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-label"><span>ハフ累積閾値</span><span class="val" id="hacc-val">12</span></div>
+        <input type="range" id="hacc" min="4" max="60" value="12">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-label"><span>フレーム間隔</span><span class="val" id="step-val">3</span></div>
+        <input type="range" id="step" min="1" max="10" value="3">
+      </div>
+    </div>
+
+    <!-- Strobe -->
+    <div class="sec">
+      <div class="sec-title"><span class="dot" style="background:var(--accent2)"></span>ストロボ表示</div>
+      <div class="ctrl">
+        <div class="ctrl-label"><span>透明度</span><span class="val" id="al-val">0.80</span></div>
+        <input type="range" id="al" min="0.1" max="1" step="0.05" value="0.80">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-label"><span>表示点数</span><span class="val" id="mp-val">50</span></div>
+        <input type="range" id="mp" min="5" max="300" value="50">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-label"><span>軌跡色（新→旧）</span></div>
+        <div class="strobe-row">
+          <input type="color" id="sc1" value="#7fffb2">
+          <input type="color" id="sc2" value="#ff6b6b">
+        </div>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="sec">
+      <div class="sec-title"><span class="dot" style="background:var(--muted)"></span>操作</div>
+      <button class="btn btn-go"  id="btn-go"  disabled>▶  解析スタート</button>
+      <button class="btn btn-clr" id="btn-clr" disabled>✕  クリア</button>
+      <button class="btn btn-csv" id="btn-csv" disabled>⬇  CSV エクスポート</button>
+    </div>
+
+    <!-- Log -->
+    <div class="sec" style="flex:1">
+      <div class="sec-title"><span class="dot" style="background:var(--muted)"></span>検出ログ</div>
+      <div id="track-list"><span style="color:var(--muted)">未検出</span></div>
+    </div>
+
+  </aside>
+
+  <!-- Canvas -->
+  <div class="canvas-area">
+    <div class="toolbar">
+      <span class="tag tag-g" id="lbl-frame">FRAME —</span>
+      <span class="tag tag-b" id="lbl-pts">PTS 0</span>
+      <span class="tag tag-y" id="lbl-conf">CONF —</span>
+      <span style="flex:1"></span>
+      <span style="font-size:0.7rem;color:var(--muted)" id="lbl-hint">動画を読み込むと解析できます</span>
+    </div>
+
+    <div id="canvas-container">
+      <div class="placeholder" id="placeholder">
+        <div class="big">⊙</div>
+        <p>BALL TRACER v2</p>
+      </div>
+      <canvas id="main-canvas"></canvas>
+      <canvas id="overlay-canvas"></canvas>
+    </div>
+
+    <div class="scrubber-bar">
+      <span style="font-size:0.65rem;color:var(--muted);font-family:'DM Mono',monospace">TIME</span>
+      <input type="range" id="scrubber" min="0" max="100" step="0.01" value="0" disabled>
+      <span class="tlabel" id="time-label">0.00 / 0.00 s</span>
+    </div>
+  </div>
+</div>
+
+<video id="vid" crossorigin="anonymous"></video>
+
+<script>
+// ─── DOM ───
+const videoInput    = document.getElementById('video-input');
+const dropZone      = document.getElementById('drop-zone');
+const vid           = document.getElementById('vid');
+const mainCanvas    = document.getElementById('main-canvas');
+const overlayCanvas = document.getElementById('overlay-canvas');
+const ctx           = mainCanvas.getContext('2d', {willReadFrequently: true});
+const octx          = overlayCanvas.getContext('2d');
+const statusEl      = document.getElementById('status');
+const progressBar   = document.getElementById('progress-bar');
+const trackList     = document.getElementById('track-list');
+const scrubber      = document.getElementById('scrubber');
+const timeLabel     = document.getElementById('time-label');
+const placeholder   = document.getElementById('placeholder');
+const btnGo         = document.getElementById('btn-go');
+const btnClr        = document.getElementById('btn-clr');
+const btnCsv        = document.getElementById('btn-csv');
+const btnEyedrop    = document.getElementById('btn-eyedrop');
+const colorPreview  = document.getElementById('color-preview');
+const hsvVals       = document.getElementById('hsv-vals');
+const lblFrame      = document.getElementById('lbl-frame');
+const lblPts        = document.getElementById('lbl-pts');
+const lblConf       = document.getElementById('lbl-conf');
+
+// ─── State ───
+let trackPoints  = [];
+let videoW = 0, videoH = 0;
+let displayScale = 1;
+let isAnalyzing  = false;
+let eyedropMode  = false;
+let selectedH = null, selectedS = null, selectedV = null;
+let bgModel   = null;
+let offW, offH;
+
+// ─── Eyedropper mode ───
+btnEyedrop.addEventListener('click', () => {
+  if (!videoW) return;
+  eyedropMode = !eyedropMode;
+  btnEyedrop.classList.toggle('active', eyedropMode);
+  btnEyedrop.innerHTML = eyedropMode
+    ? '<span class="eyedrop-icon">✦</span> ボール上をクリック...'
+    : '<span class="eyedrop-icon">✦</span> 動画をクリックして色を取得';
+  mainCanvas.classList.toggle('eyedrop-mode', eyedropMode);
+  overlayCanvas.classList.toggle('eyedrop-mode', eyedropMode);
+  document.getElementById('lbl-hint').textContent = eyedropMode
+    ? 'ボールをクリックして基準色を取得' : '動画を読み込むと解析できます';
+});
+
+// Pick color from canvas click
+function handleCanvasPick(e) {
+  if (!eyedropMode || isAnalyzing) return;
+
+  const rect   = mainCanvas.getBoundingClientRect();
+  const cx     = (e.clientX - rect.left) / displayScale;
+  const cy     = (e.clientY - rect.top)  / displayScale;
+  const radius = Math.max(8, Math.round(Math.min(videoW, videoH) * 0.025));
+
+  // Sample a patch of pixels around the click point from main canvas
+  const patchR = Math.round(radius * displayScale);
+  const pix    = ctx.getImageData(
+    Math.max(0, Math.round(cx * displayScale) - patchR),
+    Math.max(0, Math.round(cy * displayScale) - patchR),
+    patchR * 2, patchR * 2
+  );
+
+  // Cluster sampled colors into ~8 distinct swatches (median of each quadrant)
+  const swatchColors = sampleSwatches(pix.data, pix.width, pix.height);
+
+  // Pick median color as main reference
+  const [mR, mG, mB] = medianColor(pix.data);
+  applyPickedColor(mR, mG, mB, swatchColors);
+
+  // Visual ripple
+  spawnPickMarker(e.clientX, e.clientY);
+
+  // Exit eyedrop mode
+  eyedropMode = false;
+  btnEyedrop.classList.remove('active');
+  btnEyedrop.innerHTML = '<span class="eyedrop-icon">✦</span> 動画をクリックして色を取得';
+  mainCanvas.classList.remove('eyedrop-mode');
+  overlayCanvas.classList.remove('eyedrop-mode');
+  document.getElementById('lbl-hint').textContent = '色を取得しました';
+}
+
+mainCanvas.addEventListener('click', handleCanvasPick);
+overlayCanvas.addEventListener('click', handleCanvasPick);
+
+function sampleSwatches(data, w, h) {
+  // Divide patch into grid cells, compute median per cell
+  const cols = 4, rows = 2;
+  const swatches = [];
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const x0 = Math.round(col * w / cols), x1 = Math.round((col+1) * w / cols);
+      const y0 = Math.round(row * h / rows), y1 = Math.round((row+1) * h / rows);
+      const rs = [], gs = [], bs = [];
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * w + x) * 4;
+          rs.push(data[i]); gs.push(data[i+1]); bs.push(data[i+2]);
+        }
+      }
+      rs.sort((a,b)=>a-b); gs.sort((a,b)=>a-b); bs.sort((a,b)=>a-b);
+      const m = (arr) => arr[Math.floor(arr.length/2)];
+      swatches.push([m(rs), m(gs), m(bs)]);
+    }
+  }
+  return swatches;
+}
+
+function medianColor(data) {
+  const rs = [], gs = [], bs = [];
+  for (let i = 0; i < data.length; i += 4) { rs.push(data[i]); gs.push(data[i+1]); bs.push(data[i+2]); }
+  rs.sort((a,b)=>a-b); gs.sort((a,b)=>a-b); bs.sort((a,b)=>a-b);
+  const m = (arr) => arr[Math.floor(arr.length/2)];
+  return [m(rs), m(gs), m(bs)];
+}
+
+function applyPickedColor(r, g, b, swatchColors) {
+  const [h, s, v] = rgbToHsv(r, g, b);
+  selectedH = h; selectedS = s; selectedV = v;
+
+  // Show result UI
+  document.getElementById('no-color-hint').style.display = 'none';
+  document.getElementById('sample-result').style.display = 'block';
+
+  // Main preview
+  colorPreview.style.background = `rgb(${r},${g},${b})`;
+  hsvVals.textContent = `H:${h.toFixed(0)} S:${s.toFixed(0)} V:${v.toFixed(0)}`;
+
+  // Swatches — click to select alternate color
+  const swatchWrap = document.getElementById('sample-swatches');
+  swatchWrap.innerHTML = '';
+  swatchColors.forEach(([sr, sg, sb], idx) => {
+    const el = document.createElement('div');
+    el.className = 'swatch' + (idx === 0 ? '' : '');
+    el.style.background = `rgb(${sr},${sg},${sb})`;
+    el.title = `クリックでこの色を選択 (RGB ${sr},${sg},${sb})`;
+    el.addEventListener('click', () => {
+      swatchWrap.querySelectorAll('.swatch').forEach(s => s.classList.remove('selected'));
+      el.classList.add('selected');
+      applyPickedColor(sr, sg, sb, swatchColors);
+    });
+    swatchWrap.appendChild(el);
+  });
+
+  // Auto-set tolerance sliders
+  document.getElementById('s-min').value  = Math.max(0, Math.round(s - 90));
+  document.getElementById('v-min').value  = Math.max(0, Math.round(v - 90));
+  document.getElementById('st-val').textContent = document.getElementById('s-min').value;
+  document.getElementById('vt-val').textContent  = document.getElementById('v-min').value;
+
+  updateMaskPreview();
+}
+
+// Reset color
+document.getElementById('btn-reset-color').addEventListener('click', () => {
+  selectedH = selectedS = selectedV = null;
+  document.getElementById('sample-result').style.display = 'none';
+  document.getElementById('no-color-hint').style.display = 'block';
+  document.getElementById('mask-preview-wrap').style.display = 'none';
+});
+
+function spawnPickMarker(clientX, clientY) {
+  const container = document.getElementById('canvas-container');
+  const crect     = container.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'pick-marker';
+  el.style.left = (clientX - crect.left) + 'px';
+  el.style.top  = (clientY - crect.top)  + 'px';
+  container.appendChild(el);
+  el.addEventListener('animationend', () => el.remove());
+}
+
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r,g,b), min = Math.min(r,g,b);
+  const d = max - min;
+  let h = 0;
+  if (d > 0) {
+    if (max === r)      h = ((g - b) / d + 6) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else                h = (r - g) / d + 4;
+    h *= 60;
+  }
+  return [h, max > 0 ? d / max * 255 : 0, max * 255];
+}
+
+// HSV tolerance sliders
+['h-tol','s-min','v-min'].forEach(id => {
+  document.getElementById(id).addEventListener('input', e => {
+    const map = {'h-tol':'ht-val','s-min':'st-val','v-min':'vt-val'};
+    document.getElementById(map[id]).textContent = e.target.value;
+    updateMaskPreview();
+  });
+});
+
+function updateMaskPreview() {
+  if (!videoW || selectedH === null) return;
+  const wrap = document.getElementById('mask-preview-wrap');
+  const mc   = document.getElementById('mask-preview');
+  wrap.style.display = 'block';
+
+  const tmp = document.createElement('canvas');
+  tmp.width = offW; tmp.height = offH;
+  const tc  = tmp.getContext('2d', {willReadFrequently:true});
+  tc.drawImage(vid, 0, 0, offW, offH);
+  const id   = tc.getImageData(0, 0, offW, offH);
+  const mask = applyHsvMask(id.data, offW, offH);
+
+  mc.width = offW; mc.height = offH;
+  const mc2 = mc.getContext('2d');
+  const out  = mc2.createImageData(offW, offH);
+  for (let i = 0; i < offW * offH; i++) {
+    out.data[i*4]   = mask[i] ? 127 : 20;
+    out.data[i*4+1] = mask[i] ? 255 : 20;
+    out.data[i*4+2] = mask[i] ? 127 : 20;
+    out.data[i*4+3] = 255;
+  }
+  mc2.putImageData(out, 0, 0);
+}
+
+// ─── Param bindings ───
+function bindSlider(id, labelId) {
+  const el = document.getElementById(id);
+  const lb = document.getElementById(labelId);
+  el.addEventListener('input', () => { lb.textContent = el.value; redrawOverlay(); });
+}
+bindSlider('bgs','bgs-val'); bindSlider('minr','minr-val'); bindSlider('maxr','maxr-val');
+bindSlider('hacc','hacc-val'); bindSlider('step','step-val');
+bindSlider('al','al-val'); bindSlider('mp','mp-val');
+document.getElementById('sc1').addEventListener('input', redrawOverlay);
+document.getElementById('sc2').addEventListener('input', redrawOverlay);
+
+// ─── Upload ───
+dropZone.addEventListener('click', () => videoInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]?.type.startsWith('video/')) loadVideo(e.dataTransfer.files[0]);
+});
+videoInput.addEventListener('change', () => { if (videoInput.files[0]) loadVideo(videoInput.files[0]); });
+
+function loadVideo(file) {
+  vid.src = URL.createObjectURL(file);
+  vid.load();
+  vid.onloadedmetadata = () => {
+    videoW = vid.videoWidth; videoH = vid.videoHeight;
+    offW   = Math.min(videoW, 480);
+    offH   = Math.round(videoH * offW / videoW);
+    setupCanvases();
+    scrubber.disabled = false; scrubber.max = vid.duration;
+    btnGo.disabled = false; btnEyedrop.disabled = false;
+    placeholder.style.display = 'none';
+    bgModel = null;
+    trackPoints = []; updateLog();
+    setStatus(`${videoW}×${videoH} · ${vid.duration.toFixed(1)}s`, 'ok');
+    lblConf.textContent = `SIZE ${offW}×${offH}`;
+    drawVidFrame(0);
+  };
+}
+
+function setupCanvases() {
+  const c  = document.getElementById('canvas-container');
+  const cw = c.clientWidth - 32, ch = c.clientHeight - 32;
+  displayScale = Math.min(cw / videoW, ch / videoH, 1);
+  const dw = Math.round(videoW * displayScale), dh = Math.round(videoH * displayScale);
+  mainCanvas.width = dw; mainCanvas.height = dh;
+  overlayCanvas.width = dw; overlayCanvas.height = dh;
+  overlayCanvas.style.width = dw+'px'; overlayCanvas.style.height = dh+'px';
+}
+
+function drawVidFrame(t) { vid.currentTime = t; }
+vid.addEventListener('seeked', () => ctx.drawImage(vid, 0, 0, mainCanvas.width, mainCanvas.height));
+
+scrubber.addEventListener('input', () => {
+  const t = parseFloat(scrubber.value);
+  drawVidFrame(t);
+  timeLabel.textContent = `${t.toFixed(2)} / ${vid.duration.toFixed(2)} s`;
+  redrawOverlay();
+  updateMaskPreview();
+});
+
+// ─── Buttons ───
+btnGo.addEventListener('click', () => { if (!isAnalyzing) { trackPoints = []; updateLog(); btnCsv.disabled = true; runAnalysis(); } });
+btnClr.addEventListener('click', () => {
+  trackPoints = []; updateLog(); octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+  lblPts.textContent = 'PTS 0'; btnCsv.disabled = true; setStatus('クリア', 'ok');
+});
+btnCsv.addEventListener('click', exportCsv);
+
+// ─── Main analysis pipeline ───
+async function runAnalysis() {
+  isAnalyzing = true; btnGo.disabled = true; btnClr.disabled = false;
+  setStatus('初期化中…', 'running'); progressBar.style.width = '0%';
+
+  const bgsThresh = parseInt(document.getElementById('bgs').value);
+  const hTol      = parseInt(document.getElementById('h-tol').value);
+  const sMin      = parseInt(document.getElementById('s-min').value);
+  const vMin      = parseInt(document.getElementById('v-min').value);
+  const minR      = parseInt(document.getElementById('minr').value);
+  const maxR      = parseInt(document.getElementById('maxr').value);
+  const haccThresh= parseInt(document.getElementById('hacc').value);
+  const frameStep = parseInt(document.getElementById('step').value);
+
+  const estFps = 30;
+  const dt     = frameStep / estFps;
+  const dur    = vid.duration;
+
+  // Off-screen canvas
+  const off    = document.createElement('canvas');
+  off.width = offW; off.height = offH;
+  const offCtx = off.getContext('2d', {willReadFrequently: true});
+  const scale  = videoW / offW;
+
+  // Build initial background model from first frame
+  await seekTo(vid, 0);
+  offCtx.drawImage(vid, 0, 0, offW, offH);
+  bgModel = toGray(offCtx.getImageData(0, 0, offW, offH).data, offW, offH);
+
+  let prevGray = null;
+  let frameIdx = 0;
+
+  for (let t = 0; t <= dur; t += dt) {
+    await seekTo(vid, t);
+    offCtx.drawImage(vid, 0, 0, offW, offH);
+    const imgData = offCtx.getImageData(0, 0, offW, offH);
+    const currRgb = imgData.data;
+    const currGray = toGray(currRgb, offW, offH);
+
+    // ── Step 1: Background subtraction mask ──
+    const bgsMask = new Uint8Array(offW * offH);
+    for (let i = 0; i < offW * offH; i++) {
+      bgsMask[i] = Math.abs(currGray[i] - bgModel[i]) > bgsThresh ? 1 : 0;
+    }
+    // Update bg model slowly (running avg, alpha=0.05)
+    for (let i = 0; i < offW * offH; i++) {
+      bgModel[i] = bgModel[i] * 0.95 + currGray[i] * 0.05;
+    }
+
+    // ── Step 2: HSV color mask ──
+    let combinedMask = bgsMask;
+    if (selectedH !== null) {
+      const hsvMask = applyHsvMask(currRgb, offW, offH, hTol, sMin, vMin);
+      combinedMask  = new Uint8Array(offW * offH);
+      for (let i = 0; i < offW * offH; i++) combinedMask[i] = bgsMask[i] & hsvMask[i];
+    }
+
+    // Morphological opening (erode then dilate) to remove noise
+    const cleaned = morphOpen(combinedMask, offW, offH, 2);
+
+    // ── Step 3: Hough Circle Transform ──
+    const circles = houghCircles(cleaned, currGray, offW, offH,
+      Math.round(minR / scale), Math.round(maxR / scale), haccThresh);
+
+    if (circles.length > 0) {
+      const best = circles[0];
+      trackPoints.push({
+        frame: frameIdx,
+        time:  parseFloat(t.toFixed(3)),
+        x:     Math.round(best.x * scale),
+        y:     Math.round(best.y * scale),
+        r:     Math.round(best.r * scale),
+        score: best.score,
+      });
+      lblPts.textContent = `PTS ${trackPoints.length}`;
+      lblConf.textContent = `SCORE ${best.score}`;
+    }
+
+    frameIdx++;
+    lblFrame.textContent = `FRAME ${frameIdx}`;
+    const pct = Math.min(t / dur, 1);
+    progressBar.style.width = (pct * 100).toFixed(1) + '%';
+    setStatus(`解析中… ${(pct*100).toFixed(0)}%`, 'running');
+
+    if (frameIdx % 4 === 0) { redrawOverlay(); await sleep(0); }
+  }
+
+  redrawOverlay(); updateLog();
+  isAnalyzing = false; btnGo.disabled = false;
+  btnCsv.disabled = trackPoints.length === 0;
+  progressBar.style.width = '100%';
+  setStatus(`完了 ─ ${trackPoints.length} 点検出`, 'ok');
+}
+
+// ─── Image processing utilities ───
+
+function toGray(rgba, w, h) {
+  const gray = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const p = i * 4;
+    gray[i] = (rgba[p] * 77 + rgba[p+1] * 150 + rgba[p+2] * 29) >> 8;
+  }
+  return gray;
+}
+
+function applyHsvMask(rgba, w, h, hTol, sMin, vMin) {
+  hTol = hTol ?? parseInt(document.getElementById('h-tol').value);
+  sMin = sMin ?? parseInt(document.getElementById('s-min').value);
+  vMin = vMin ?? parseInt(document.getElementById('v-min').value);
+  const mask = new Uint8Array(w * h);
+  if (selectedH === null) { mask.fill(1); return mask; }
+  for (let i = 0; i < w * h; i++) {
+    const p = i * 4;
+    const [h, s, v] = rgbToHsv(rgba[p], rgba[p+1], rgba[p+2]);
+    const diff = Math.min(Math.abs(h - selectedH), 360 - Math.abs(h - selectedH));
+    mask[i] = (diff <= hTol && s >= sMin && v >= vMin) ? 1 : 0;
+  }
+  return mask;
+}
+
+function morphOpen(mask, w, h, r) {
+  // Erode
+  const eroded = new Uint8Array(w * h);
+  for (let y = r; y < h - r; y++) {
+    for (let x = r; x < w - r; x++) {
+      let ok = true;
+      outer: for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (!mask[(y+dy)*w+(x+dx)]) { ok = false; break outer; }
+        }
+      }
+      eroded[y*w+x] = ok ? 1 : 0;
+    }
+  }
+  // Dilate
+  const dilated = new Uint8Array(w * h);
+  for (let y = r; y < h - r; y++) {
+    for (let x = r; x < w - r; x++) {
+      let ok = false;
+      outer2: for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (eroded[(y+dy)*w+(x+dx)]) { ok = true; break outer2; }
+        }
+      }
+      dilated[y*w+x] = ok ? 1 : 0;
+    }
+  }
+  return dilated;
+}
+
+// Simplified Hough Circle Transform on binary mask
+function houghCircles(mask, gray, w, h, minR, maxR, thresh) {
+  // Gradient-based edge from gray image
+  const edges = new Uint8Array(w * h);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      if (!mask[y*w+x]) continue;
+      const gx = gray[y*w+(x+1)] - gray[y*w+(x-1)];
+      const gy = gray[(y+1)*w+x] - gray[(y-1)*w+x];
+      edges[y*w+x] = Math.sqrt(gx*gx + gy*gy) > 20 ? 1 : 0;
+    }
+  }
+
+  const circles = [];
+  const step = Math.max(1, Math.round((maxR - minR) / 8)); // Sample fewer radii
+
+  for (let r = minR; r <= maxR; r += step) {
+    // Accumulator for this radius
+    const acc = new Float32Array(w * h);
+    const circ = Math.round(2 * Math.PI * r);
+    const dTheta = (2 * Math.PI) / circ;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!edges[y*w+x]) continue;
+        for (let k = 0; k < circ; k++) {
+          const theta = k * dTheta;
+          const cx = Math.round(x - r * Math.cos(theta));
+          const cy = Math.round(y - r * Math.sin(theta));
+          if (cx >= 0 && cx < w && cy >= 0 && cy < h) acc[cy*w+cx]++;
+        }
+      }
+    }
+
+    // Find peaks
+    for (let y = r; y < h - r; y++) {
+      for (let x = r; x < w - r; x++) {
+        if (acc[y*w+x] >= thresh) {
+          circles.push({x, y, r, score: Math.round(acc[y*w+x])});
+        }
+      }
+    }
+  }
+
+  // Non-maximum suppression
+  circles.sort((a, b) => b.score - a.score);
+  const kept = [];
+  for (const c of circles) {
+    let tooClose = false;
+    for (const k of kept) {
+      const d = Math.hypot(c.x - k.x, c.y - k.y);
+      if (d < (c.r + k.r) * 0.6) { tooClose = true; break; }
+    }
+    if (!tooClose) kept.push(c);
+    if (kept.length >= 3) break;
+  }
+  return kept;
+}
+
+// ─── Strobe overlay ───
+function redrawOverlay() {
+  octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+  if (!trackPoints.length) return;
+
+  const maxPts = parseInt(document.getElementById('mp').value);
+  const alpha  = parseFloat(document.getElementById('al').value);
+  const col1   = hexToRgb(document.getElementById('sc1').value); // new
+  const col2   = hexToRgb(document.getElementById('sc2').value); // old
+  const pts    = trackPoints.slice(-maxPts);
+
+  // ── Trajectory line: smooth Catmull-Rom spline with glow ──
+  if (pts.length > 1) {
+    // Build display coords
+    const dpts = pts.map(p => toDisplay(p.x, p.y));
+
+    // Helper: draw the spline path
+    function buildSplinePath() {
+      octx.beginPath();
+      octx.moveTo(dpts[0][0], dpts[0][1]);
+      for (let i = 0; i < dpts.length - 1; i++) {
+        const p0 = dpts[Math.max(i - 1, 0)];
+        const p1 = dpts[i];
+        const p2 = dpts[i + 1];
+        const p3 = dpts[Math.min(i + 2, dpts.length - 1)];
+        // Catmull-Rom → Bezier control points
+        const cp1x = p1[0] + (p2[0] - p0[0]) / 6;
+        const cp1y = p1[1] + (p2[1] - p0[1]) / 6;
+        const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
+        const cp2y = p2[1] - (p3[1] - p1[1]) / 6;
+        octx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2[0], p2[1]);
+      }
+    }
+
+    const lineColor = document.getElementById('sc1').value;
+    const lineRgb   = col1;
+
+    // Layer 1: wide glow (white, very soft)
+    octx.save();
+    octx.globalAlpha = 0.18;
+    octx.strokeStyle = '#ffffff';
+    octx.lineWidth = 18;
+    octx.lineCap = 'round';
+    octx.lineJoin = 'round';
+    octx.setLineDash([]);
+    buildSplinePath();
+    octx.stroke();
+    octx.restore();
+
+    // Layer 2: colored glow
+    octx.save();
+    octx.globalAlpha = 0.30;
+    octx.strokeStyle = lineColor;
+    octx.lineWidth = 10;
+    octx.lineCap = 'round';
+    octx.lineJoin = 'round';
+    octx.setLineDash([]);
+    buildSplinePath();
+    octx.stroke();
+    octx.restore();
+
+    // Layer 3: bright dashed core
+    octx.save();
+    octx.globalAlpha = 0.90;
+    octx.strokeStyle = lineColor;
+    octx.lineWidth = 3.5;
+    octx.lineCap = 'round';
+    octx.lineJoin = 'round';
+    octx.setLineDash([10, 6]);
+    buildSplinePath();
+    octx.stroke();
+    octx.restore();
+
+    // Layer 4: white center highlight on dash
+    octx.save();
+    octx.globalAlpha = 0.60;
+    octx.strokeStyle = '#ffffff';
+    octx.lineWidth = 1.2;
+    octx.lineCap = 'round';
+    octx.lineJoin = 'round';
+    octx.setLineDash([10, 6]);
+    buildSplinePath();
+    octx.stroke();
+    octx.restore();
+  }
+
+  // ── Strobe circles ──
+  pts.forEach((p, i) => {
+    const t  = i / Math.max(pts.length - 1, 1);
+    const R  = Math.round(lerp(col2.r, col1.r, t));
+    const G  = Math.round(lerp(col2.g, col1.g, t));
+    const B  = Math.round(lerp(col2.b, col1.b, t));
+    const A  = alpha * (0.25 + 0.75 * t);
+    const r  = Math.max(p.r * displayScale, 4);
+    const [cx, cy] = toDisplay(p.x, p.y);
+
+    octx.beginPath();
+    octx.arc(cx, cy, r, 0, Math.PI*2);
+    octx.fillStyle = `rgba(${R},${G},${B},${A*0.25})`;
+    octx.fill();
+    octx.strokeStyle = `rgba(${R},${G},${B},${A})`;
+    octx.lineWidth = i === pts.length-1 ? 2.5 : 1.5;
+    octx.setLineDash([]);
+    octx.stroke();
+
+    // Score label on newest
+    if (i === pts.length - 1) {
+      octx.save();
+      octx.font = '10px DM Mono, monospace';
+      octx.fillStyle = `rgba(${R},${G},${B},${A})`;
+      octx.fillText(`r=${p.r}`, cx + r + 4, cy + 4);
+      // Crosshair
+      octx.strokeStyle = `rgba(${R},${G},${B},${A*0.8})`;
+      octx.lineWidth = 1;
+      const s = r + 8;
+      octx.beginPath();
+      octx.moveTo(cx-s,cy); octx.lineTo(cx+s,cy);
+      octx.moveTo(cx,cy-s); octx.lineTo(cx,cy+s);
+      octx.stroke();
+      octx.restore();
+    }
+  });
+}
+
+function toDisplay(x, y) { return [x * displayScale, y * displayScale]; }
+
+// ─── Log ───
+function updateLog() {
+  if (!trackPoints.length) { trackList.innerHTML = '<span style="color:var(--muted)">未検出</span>'; return; }
+  trackList.innerHTML = trackPoints.slice().reverse().slice(0,60).map(p =>
+    `<span>[${String(p.frame).padStart(4)}] ${p.time.toFixed(3)}s x=${p.x} y=${videoH - p.y} r=${p.r}</span>`
+  ).join('<br>');
+}
+
+// ─── CSV ───
+// 座標原点は動画左下角（右方向X正、上方向Y正）
+function exportCsv() {
+  const rows = ['frame,time_s,x_px,y_px,radius_px,hough_score'];
+  trackPoints.forEach(p => {
+    const yFlipped = videoH - p.y;
+    rows.push(`${p.frame},${p.time},${p.x},${yFlipped},${p.r},${p.score||''}`);
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([rows.join('\n')], {type:'text/csv'}));
+  a.download = 'ball_trajectory_v2.csv';
+  a.click();
+}
+
+// ─── Helpers ───
+function seekTo(v, t) { return new Promise(r => { v.currentTime=t; v.onseeked=()=>{v.onseeked=null;r()}; }); }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function setStatus(msg, cls='') { statusEl.textContent = msg; statusEl.className = cls; }
+function hexToRgb(hex) { return {r:parseInt(hex.slice(1,3),16),g:parseInt(hex.slice(3,5),16),b:parseInt(hex.slice(5,7),16)}; }
+function lerp(a, b, t) { return a + (b-a)*t; }
+
+window.addEventListener('resize', () => { if (videoW) { setupCanvases(); redrawOverlay(); } });
+</script>
+</body>
+</html>
